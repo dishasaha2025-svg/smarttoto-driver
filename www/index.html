@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartToto Driver App — Gazole &amp; Malda</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; background: #f3f4f6; }
+    .rapido-yellow { background-color: #F9C935; }
+    .rapido-dark { background-color: #1A1A1A; }
+    .phone-frame {
+      max-width: 420px; width: 100%; min-height: 740px;
+      background: #ffffff; border-radius: 28px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.14);
+      border: 6px solid #1A1A1A; overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    .leaflet-container { font-family: 'Inter', sans-serif; z-index: 1; }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-3 sm:p-6 text-gray-900">
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-xs bg-gray-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-xl border border-yellow-400/40 flex items-center gap-2.5">
+    <span class="w-2.5 h-2.5 rounded-full bg-yellow-400 shrink-0"></span>
+    <span id="toast-msg">Notification</span>
+  </div>
+  <div class="phone-frame">
+    <header class="rapido-dark text-white px-4 py-3.5 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-full rapido-yellow text-black font-extrabold flex items-center justify-center text-sm">SM</div>
+        <div>
+          <h1 class="text-sm font-bold leading-tight">Subham Mondal (Driver)</h1>
+          <p class="text-[11px] text-gray-400">Gazole Zone • WB 66 ER 4521 • 4.9★</p>
+        </div>
+      </div>
+      <button id="captain-duty-toggle" type="button" class="px-3 py-1.5 rounded-full text-xs font-bold bg-green-500 text-white transition flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-white"></span>
+        <span id="duty-label">ON DUTY</span>
+      </button>
+    </header>
+    <div class="grid grid-cols-3 divide-x divide-gray-200 bg-gray-50 border-b border-gray-200 text-center py-3">
+      <div><p class="text-[10px] font-bold text-gray-400 uppercase">Today's Earn</p><p id="cap-earnings" class="text-base font-extrabold text-gray-900">₹840</p></div>
+      <div><p class="text-[10px] font-bold text-gray-400 uppercase">Trips</p><p id="cap-rides-count" class="text-base font-extrabold text-gray-900">7</p></div>
+      <div><p class="text-[10px] font-bold text-gray-400 uppercase">Bonus</p><p class="text-base font-extrabold text-green-600">₹200</p></div>
+    </div>
+    <div class="relative w-full" style="height: 190px;">
+      <div id="driver-map" style="height: 190px; width: 100%;"></div>
+      <div class="absolute top-3 left-3 z-10 bg-black/80 text-yellow-400 px-3 py-1 rounded-full text-[11px] font-bold">SmartToto Live • Gazole</div>
+    </div>
+    <main class="p-4 flex-1 flex flex-col justify-between gap-3 bg-white">
+      <div id="cap-idle-view" class="flex-1 flex flex-col items-center justify-center text-center py-4 space-y-3">
+        <div class="w-14 h-14 rounded-full bg-yellow-100 flex items-center justify-center"><i data-lucide="navigation" class="w-7 h-7 text-amber-600"></i></div>
+        <h3 class="font-bold text-gray-900 text-sm" id="cap-idle-title">Waiting for Gazole / Malda Rides</h3>
+        <p class="text-xs text-gray-500 max-w-[250px]">Connected to SmartToto Live Database. Customer bookings will appear here automatically.</p>
+      </div>
+      <div id="cap-request-view" class="hidden bg-gray-900 text-white rounded-2xl p-4 space-y-3 shadow-lg border-2 border-yellow-400">
+        <div class="flex items-center justify-between">
+          <span class="px-2.5 py-1 rounded-full rapido-yellow text-black text-xs font-extrabold uppercase" id="cap-req-type">TOTO (E-RICKSHAW)</span>
+          <span class="text-lg font-extrabold text-yellow-400" id="cap-req-earn">₹85 Net</span>
+        </div>
+        <div class="space-y-2 text-xs">
+          <div class="flex items-start gap-2"><span class="w-2.5 h-2.5 rounded-full bg-green-400 mt-1 shrink-0"></span><div><p class="text-gray-400 text-[10px] uppercase">Pickup</p><p class="font-semibold text-white" id="cap-req-pickup">-</p></div></div>
+          <div class="flex items-start gap-2"><span class="w-2.5 h-2.5 rounded-full bg-red-400 mt-1 shrink-0"></span><div><p class="text-gray-400 text-[10px] uppercase">Drop</p><p class="font-semibold text-white" id="cap-req-drop">-</p></div></div>
+        </div>
+        <div class="flex items-center justify-between text-xs text-gray-300 border-t border-gray-700 pt-2">
+          <span id="cap-req-dist">Distance: -</span><span id="cap-req-pay">Payment: -</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="cap-decline-btn" type="button" class="py-2.5 rounded-xl bg-gray-700 hover:bg-gray-600 text-xs font-bold text-gray-200 transition">Decline</button>
+          <button id="cap-accept-btn" type="button" class="py-2.5 rounded-xl rapido-yellow hover:brightness-95 text-xs font-extrabold text-black transition">Accept Ride</button>
+        </div>
+      </div>
+      <div id="cap-trip-view" class="hidden space-y-3">
+        <div class="bg-blue-50 border border-blue-200 rounded-2xl p-3.5 space-y-1.5">
+          <div class="flex items-center justify-between"><span class="text-xs font-bold text-blue-800" id="cap-trip-status">Heading to Pickup</span><span class="text-xs font-extrabold text-gray-900" id="cap-trip-fare">Collect ₹100</span></div>
+          <p class="text-xs text-gray-700 font-medium" id="cap-trip-route">Pickup → Drop</p>
+        </div>
+        <div id="cap-otp-box" class="bg-gray-50 border border-gray-200 rounded-2xl p-3.5 space-y-2">
+          <label for="cap-otp-input" class="block text-xs font-bold text-gray-700">Enter Customer 4-Digit OTP</label>
+          <div class="flex gap-2">
+            <input id="cap-otp-input" type="text" maxlength="4" placeholder="4-digit OTP" class="flex-1 bg-white border border-gray-300 rounded-xl px-3 py-2 text-sm font-extrabold tracking-widest text-center focus:outline-none focus:border-yellow-500" />
+            <button id="cap-verify-otp-btn" type="button" class="px-4 py-2 rounded-xl rapido-yellow font-extrabold text-xs text-black hover:brightness-95">Start Ride</button>
+          </div>
+          <p id="cap-otp-error" class="text-[11px] font-semibold text-red-600 hidden">Incorrect OTP. Ask Customer.</p>
+        </div>
+        <button id="cap-complete-btn" type="button" class="hidden w-full py-3.5 rounded-2xl bg-green-600 hover:bg-green-700 text-white font-extrabold text-sm shadow-md transition">Complete Trip &amp; Collect Fare</button>
+      </div>
+      <div class="border-t border-gray-200 pt-3">
+        <div class="flex items-center justify-between bg-gray-50 rounded-xl p-2.5 text-xs">
+          <span class="font-semibold text-gray-700">Driver Bank Payout</span>
+          <button id="cap-withdraw-btn" type="button" class="px-3 py-1 rounded-lg bg-black text-yellow-400 font-bold hover:bg-gray-800">Withdraw</button>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyDk47QbPrSnnYGjcZkEiIOT7OP8KaI5PUI",
+      authDomain: "smarttoto-8f515.firebaseapp.com",
+      databaseURL: "https://smarttoto-8f515-default-rtdb.firebaseio.com",
+      projectId: "smarttoto-8f515",
+      storageBucket: "smarttoto-8f515.firebasestorage.app",
+      messagingSenderId: "503209245785",
+      appId: "1:503209245785:web:b1363147b6385e606a4548",
+      measurementId: "G-G8FWNW4GBG"
+    };
+    let db = null;
+    try { firebase.initializeApp(firebaseConfig); db = firebase.database(); } catch (e) {}
+    const LOCATIONS = {
+      gazole:     { name: 'Gazole Bus Stand', lat: 25.2205, lng: 88.1893 },
+      gazole_stn: { name: 'Gazole Railway Station', lat: 25.2250, lng: 88.1989 },
+      pandua:     { name: 'Pandua (Adina Mosque)', lat: 25.1523, lng: 88.1647 },
+      old_malda:  { name: 'Old Malda', lat: 25.0400, lng: 88.1400 },
+      malda_town: { name: 'Malda Town Station', lat: 25.0162, lng: 88.1302 }
+    };
+    const state = { online: true, earnings: 840, trips: 7, commissionPct: 15, activeRide: null };
+    function showToast(msg) {
+      const t = document.getElementById('toast'); document.getElementById('toast-msg').textContent = msg;
+      t.classList.remove('hidden'); clearTimeout(window._tt); window._tt = setTimeout(() => t.classList.add('hidden'), 3000);
+    }
+    let map, pMarker, dMarker, rLine;
+    function initMap() {
+      map = L.map('driver-map', { zoomControl: false }).setView([25.2205, 88.1893], 12);
+      L.tileLayer('https://services.arcgisonline.com/arcgis/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { attribution: 'Esri' }).addTo(map);
+      updateMap();
+    }
+    function updateMap() {
+      if (!map) return;
+      if (pMarker) map.removeLayer(pMarker); if (dMarker) map.removeLayer(dMarker); if (rLine) map.removeLayer(rLine);
+      const r = state.activeRide;
+      if (!r || !LOCATIONS[r.pickupKey]) { map.setView([25.2205, 88.1893], 12); return; }
+      const p = LOCATIONS[r.pickupKey], d = LOCATIONS[r.dropKey];
+      pMarker = L.circleMarker([p.lat, p.lng], { radius: 7, color: '#16a34a', fillColor: '#22c55e', fillOpacity: 1 }).addTo(map);
+      dMarker = L.circleMarker([d.lat, d.lng], { radius: 7, color: '#dc2626', fillColor: '#ef4444', fillOpacity: 1 }).addTo(map);
+      rLine = L.polyline([[p.lat, p.lng], [d.lat, d.lng]], { color: '#1A1A1A', weight: 4, dashArray: '6, 6' }).addTo(map);
+      map.fitBounds(rLine.getBounds(), { padding: [25, 25] });
+    }
+    function render() {
+      document.getElementById('cap-earnings').textContent = `₹${state.earnings}`;
+      document.getElementById('cap-rides-count').textContent = state.trips;
+      const dutyBtn = document.getElementById('captain-duty-toggle'), dutyLabel = document.getElementById('duty-label');
+      dutyBtn.className = state.online ? 'px-3 py-1.5 rounded-full text-xs font-bold bg-green-500 text-white transition flex items-center gap-1.5' : 'px-3 py-1.5 rounded-full text-xs font-bold bg-gray-600 text-gray-200 transition flex items-center gap-1.5';
+      dutyLabel.textContent = state.online ? 'ON DUTY' : 'OFFLINE';
+      const idle = document.getElementById('cap-idle-view'), req = document.getElementById('cap-request-view'), trip = document.getElementById('cap-trip-view');
+      idle.classList.add('hidden'); req.classList.add('hidden'); trip.classList.add('hidden');
+      const r = state.activeRide;
+      if (r && r.status === 'SEARCHING' && state.online) {
+        req.classList.remove('hidden');
+        const net = Math.round(r.fare * (1 - state.commissionPct / 100));
+        document.getElementById('cap-req-type').textContent = (r.vehicleName || 'Toto').toUpperCase();
+        document.getElementById('cap-req-earn').textContent = `₹${net} Net`;
+        document.getElementById('cap-req-pickup').textContent = r.pickupName;
+        document.getElementById('cap-req-drop').textContent = r.dropName;
+        document.getElementById('cap-req-dist').textContent = `Distance: ${r.distKm} km`;
+        document.getElementById('cap-req-pay').textContent = `Payment: ${r.payment}`;
+      } else if (r && (r.status === 'ACCEPTED' || r.status === 'IN_PROGRESS')) {
+        trip.classList.remove('hidden');
+        document.getElementById('cap-trip-route').textContent = `${r.pickupName} → ${r.dropName}`;
+        document.getElementById('cap-trip-fare').textContent = `Collect ₹${r.fare} (${r.payment})`;
+        if (r.status === 'ACCEPTED') { document.getElementById('cap-trip-status').textContent = 'Heading to Pickup'; document.getElementById('cap-otp-box').classList.remove('hidden'); document.getElementById('cap-complete-btn').classList.add('hidden'); }
+        else { document.getElementById('cap-trip-status').textContent = 'Ride in Progress'; document.getElementById('cap-otp-box').classList.add('hidden'); document.getElementById('cap-complete-btn').classList.remove('hidden'); }
+      } else { idle.classList.remove('hidden'); document.getElementById('cap-idle-title').textContent = state.online ? 'Waiting for Gazole / Malda Rides' : 'You are Offline'; }
+      updateMap(); lucide.createIcons();
+    }
+    if (db) {
+      db.ref('activeRide').on('value', (snap) => { state.activeRide = snap.val(); render(); });
+      db.ref('settings/commissionPct').on('value', (snap) => { if (snap.val()) { state.commissionPct = Number(snap.val()); render(); } });
+    }
+    document.getElementById('captain-duty-toggle').addEventListener('click', () => { state.online = !state.online; render(); });
+    document.getElementById('cap-decline-btn').addEventListener('click', () => { state.activeRide = null; if (db) db.ref('activeRide').set(null); render(); showToast('Ride declined.'); });
+    document.getElementById('cap-accept-btn').addEventListener('click', () => {
+      if (!state.activeRide) return; state.activeRide.status = 'ACCEPTED';
+      document.getElementById('cap-otp-input').value = ''; document.getElementById('cap-otp-error').classList.add('hidden');
+      if (db) db.ref('activeRide/status').set('ACCEPTED'); render(); showToast('Ride accepted! Ask Customer for OTP.');
+    });
+    document.getElementById('cap-verify-otp-btn').addEventListener('click', () => {
+      const entered = document.getElementById('cap-otp-input').value.trim();
+      if (!state.activeRide || entered !== String(state.activeRide.otp)) { document.getElementById('cap-otp-error').classList.remove('hidden'); return; }
+      document.getElementById('cap-otp-error').classList.add('hidden'); state.activeRide.status = 'IN_PROGRESS';
+      if (db) db.ref('activeRide/status').set('IN_PROGRESS'); render(); showToast('OTP Verified! Trip started.');
+    });
+    document.getElementById('cap-complete-btn').addEventListener('click', () => {
+      if (!state.activeRide) return; const r = state.activeRide, net = Math.round(r.fare * (1 - state.commissionPct / 100));
+      state.earnings += net; state.trips += 1;
+      if (db) { db.ref('ridesHistory').push({ id: r.id, route: `${r.pickupName} → ${r.dropName}`, type: r.vehicleName, fare: r.fare, status: 'Completed', timestamp: Date.now() }); db.ref('activeRide').set(null); }
+      state.activeRide = null; render(); showToast(`Trip completed! ₹${net} earned.`);
+    });
+    document.getElementById('cap-withdraw-btn').addEventListener('click', () => {
+      if (state.earnings <= 0) { showToast('No balance to withdraw.'); return; }
+      const amt = state.earnings; state.earnings = 0; render(); showToast(`₹${amt} transferred to Bank Account!`);
+    });
+    window.addEventListener('load', () => { initMap(); render(); });
+  </script>
+</body>
+</html>
