@@ -1,135 +1,585 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <title>Smart Toto Captain — Driver Partner</title>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SmartToto Driver App</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
-    :root { --brand: #F9C935; }
-    body { font-family: 'Inter', sans-serif; background: #f3f4f6; }
-    .brand-bg { background-color: var(--brand); }
-    .phone-frame { max-width: 420px; width: 100%; min-height: 740px; background: #fff; border-radius: 28px; box-shadow: 0 20px 50px rgba(0,0,0,0.14); border: 6px solid #1A1A1A; overflow: hidden; display: flex; flex-direction: column; }
-    .leaflet-container { font-family: 'Inter', sans-serif; z-index: 1; }
+    :root { --brand-primary: #FFCA20; --brand-ink: #111827; }
+    * { box-sizing: border-box; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; background: #F4F6F9; color: #111827; }
+    .brand-bg { background-color: var(--brand-primary) !important; color: var(--brand-ink) !important; }
+    .brand-border { border-color: var(--brand-primary) !important; }
+    .brand-text { color: var(--brand-primary) !important; }
+    .glass { background: rgba(17, 24, 39, 0.92); backdrop-filter: blur(12px); }
+    .card-hover { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+    .card-hover:active { transform: scale(0.985); }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
   </style>
 </head>
-<body class="min-h-screen flex items-center justify-center p-3 sm:p-6 text-gray-900">
-  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-xs bg-gray-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-xl flex items-center gap-2.5">
-    <span class="w-2.5 h-2.5 rounded-full brand-bg shrink-0"></span><span id="toast-msg">Notification</span>
-  </div>
-  <div class="phone-frame">
-    <header class="bg-gray-900 text-white px-4 py-3.5 flex items-center justify-between">
+<body class="min-h-screen bg-gray-100 flex justify-center">
+  <div class="w-full max-w-md min-h-screen bg-[#F8FAFC] shadow-2xl flex flex-col relative overflow-x-hidden pb-20">
+
+    <!-- Top Captain Header -->
+    <header class="sticky top-0 z-30 glass text-white px-4 py-3 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5">
-        <img id="drv-logo-img" src="" alt="Logo" class="hidden w-9 h-9 rounded-full object-cover bg-white" />
-        <div id="drv-avatar" class="w-9 h-9 rounded-full brand-bg text-black font-extrabold flex items-center justify-center text-sm">SM</div>
+        <div id="drvLogoBox" class="brand-bg w-10 h-10 rounded-2xl flex items-center justify-center font-extrabold text-lg overflow-hidden shrink-0">
+          <img id="drvLogoImg" src="" alt="Logo" class="hidden w-full h-full object-cover" />
+          <span id="drvLogoText">C</span>
+        </div>
         <div>
-          <h1 id="drv-brand-title" class="text-sm font-bold leading-tight">SmartToto Driver</h1>
-          <p class="text-[11px] text-gray-400">Gazole Zone • WB 66 ER 4521</p>
+          <h1 id="drvBrandName" class="font-extrabold text-sm tracking-tight">Smart Toto Captain</h1>
+          <p id="drvSub" class="text-[10px] text-gray-400">Partner App</p>
         </div>
       </div>
-      <button id="captain-duty-toggle" type="button" class="px-3 py-1.5 rounded-full text-xs font-bold bg-green-500 text-white">ON DUTY</button>
+      <div class="flex items-center gap-2">
+        <button id="dutyToggleBtn" type="button" class="hidden px-3 py-1.5 rounded-full text-[11px] font-extrabold bg-emerald-500 text-white shadow-sm">
+          ● ONLINE
+        </button>
+        <button id="drvLogoutBtn" type="button" class="hidden p-2 rounded-xl bg-white/10 hover:bg-white/20">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+        </button>
+      </div>
     </header>
-    <div class="grid grid-cols-3 divide-x bg-gray-50 border-b text-center py-3">
-      <div><p class="text-[10px] font-bold text-gray-400 uppercase">Earn</p><p id="cap-earnings" class="text-base font-extrabold">₹840</p></div>
-      <div><p class="text-[10px] font-bold text-gray-400 uppercase">Trips</p><p id="cap-rides-count" class="text-base font-extrabold">7</p></div>
-      <div><p class="text-[10px] font-bold text-gray-400 uppercase">Comm.</p><p id="cap-comm-label" class="text-base font-extrabold text-amber-600">15%</p></div>
+
+    <!-- Live Admin Notice Banner -->
+    <div id="drvNoticeBanner" class="hidden bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs font-bold text-amber-900 flex items-center gap-2">
+      <i data-lucide="megaphone" class="w-4 h-4 text-amber-600 shrink-0"></i>
+      <span id="drvNoticeText" class="flex-1"></span>
     </div>
-    <div class="relative w-full" style="height: 190px;"><div id="driver-map" style="height: 190px; width: 100%;"></div></div>
-    <main class="p-4 flex-1 flex flex-col justify-between gap-3 bg-white">
-      <div id="cap-idle-view" class="flex-1 flex flex-col items-center justify-center text-center py-4 space-y-2">
-        <div class="w-12 h-12 rounded-full bg-yellow-100 flex items-center justify-center"><i data-lucide="navigation" class="w-6 h-6 text-amber-600"></i></div>
-        <h3 class="font-bold text-sm" id="cap-idle-title">Waiting for Gazole / Malda Rides</h3>
+
+    <!-- Toast -->
+    <div id="toastBox" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 hidden">
+      <div class="bg-gray-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-xl">
+        <span id="toastMsg">Done</span>
       </div>
-      <div id="cap-request-view" class="hidden bg-gray-900 text-white rounded-2xl p-4 space-y-3 border-2 border-yellow-400">
-        <div class="flex justify-between"><span class="px-2.5 py-1 rounded-full brand-bg text-black text-xs font-extrabold uppercase" id="cap-req-type">TOTO</span><span class="text-lg font-extrabold text-yellow-400" id="cap-req-earn">₹85 Net</span></div>
-        <div class="space-y-1.5 text-xs"><p><span class="text-gray-400">Pickup:</span> <strong id="cap-req-pickup">-</strong></p><p><span class="text-gray-400">Drop:</span> <strong id="cap-req-drop">-</strong></p></div>
-        <div class="grid grid-cols-2 gap-2.5">
-          <button id="cap-decline-btn" type="button" class="py-2.5 rounded-xl bg-gray-700 text-xs font-bold">Decline</button>
-          <button id="cap-accept-btn" type="button" class="py-2.5 rounded-xl brand-bg text-xs font-extrabold text-black">Accept Ride</button>
+    </div>
+
+    <!-- CAPTAIN LOGIN -->
+    <section id="drvLoginView" class="flex-1 p-5 flex flex-col justify-center">
+      <div class="bg-white rounded-3xl p-6 shadow-sm border border-gray-200 space-y-4">
+        <div class="brand-bg w-14 h-14 rounded-2xl flex items-center justify-center text-2xl font-black shadow-md">🧑‍✈️</div>
+        <div>
+          <h2 class="text-xl font-extrabold text-gray-900">Captain Partner Login</h2>
+          <p class="text-xs text-gray-500 mt-1">Accept nearby rides &amp; withdraw earnings directly to UPI.</p>
+        </div>
+        <div class="space-y-3">
+          <input id="drvNameInput" type="text" placeholder="Captain Name (e.g. Prosenjit Saha)" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3.5 py-2.5 text-xs font-bold focus:outline-none" />
+          <input id="drvPhoneInput" type="tel" maxlength="10" placeholder="10-digit Mobile Number" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3.5 py-2.5 text-xs font-bold focus:outline-none" />
+          <div class="grid grid-cols-2 gap-2">
+            <select id="drvVehicleSelect" class="bg-gray-50 border border-gray-300 rounded-xl px-3 py-2.5 text-xs font-bold focus:outline-none">
+              <option value="toto">Toto (E-Rickshaw)</option>
+              <option value="bike">Bike</option>
+              <option value="auto">Auto</option>
+              <option value="cab">Cab Economy</option>
+            </select>
+            <input id="drvPlateInput" type="text" placeholder="WB 65 H 2343" class="bg-gray-50 border border-gray-300 rounded-xl px-3 py-2.5 text-xs font-bold uppercase focus:outline-none" />
+          </div>
+          <button id="drvLoginBtn" type="button" class="w-full brand-bg py-3 rounded-xl font-extrabold text-sm shadow-sm">Go Online &amp; Start</button>
+          <button id="drvDemoBtn" type="button" class="w-full bg-gray-100 hover:bg-gray-200 text-gray-800 py-2.5 rounded-xl font-bold text-xs">1-Tap Quick Demo Captain</button>
         </div>
       </div>
-      <div id="cap-trip-view" class="hidden space-y-3">
-        <div class="bg-blue-50 border border-blue-200 rounded-2xl p-3.5"><div class="flex justify-between text-xs font-bold"><span id="cap-trip-status" class="text-blue-800">Heading to Pickup</span><span id="cap-trip-fare">Collect ₹100</span></div><p class="text-xs mt-1" id="cap-trip-route">-</p></div>
-        <div id="cap-otp-box" class="bg-gray-50 border rounded-2xl p-3 space-y-2">
-          <div class="flex gap-2"><input id="cap-otp-input" type="text" maxlength="4" placeholder="4-digit OTP" class="flex-1 border rounded-xl px-3 py-2 text-sm font-extrabold text-center" /><button id="cap-verify-otp-btn" type="button" class="px-4 py-2 rounded-xl brand-bg font-extrabold text-xs text-black">Start</button></div>
-          <p id="cap-otp-error" class="text-[11px] font-semibold text-red-600 hidden">Incorrect OTP.</p>
+    </section>
+
+    <!-- CAPTAIN MAIN APP -->
+    <main id="drvAppViews" class="hidden flex-1 p-4 space-y-4">
+
+      <!-- TAB: DUTY -->
+      <div id="drvTabDuty" class="space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-white rounded-2xl border border-gray-200 p-3.5 shadow-sm">
+            <p class="text-[10px] font-bold text-gray-500 uppercase">Wallet Balance</p>
+            <p id="drvWalletTop" class="text-xl font-extrabold text-emerald-600 mt-0.5">₹0</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-gray-200 p-3.5 shadow-sm">
+            <p class="text-[10px] font-bold text-gray-500 uppercase">Completed Trips</p>
+            <p id="drvTripsTop" class="text-xl font-extrabold text-gray-900 mt-0.5">0</p>
+          </div>
         </div>
-        <button id="cap-complete-btn" type="button" class="hidden w-full py-3.5 rounded-2xl bg-green-600 text-white font-extrabold text-sm">Complete Trip</button>
+
+        <!-- Active Trip Card -->
+        <div id="drvActiveTripCard" class="hidden bg-white rounded-3xl border-2 brand-border p-4 shadow-md space-y-3">
+          <div id="drvMap" class="w-full rounded-2xl overflow-hidden border border-gray-200 z-10" style="height: 170px;"></div>
+          <div class="flex items-center justify-between">
+            <span id="dtStatusPill" class="px-3 py-1 rounded-full text-[11px] font-extrabold uppercase bg-blue-100 text-blue-800">Accepted</span>
+            <span id="dtFarePill" class="text-sm font-extrabold text-gray-900">₹35 • Cash</span>
+          </div>
+          <div class="bg-gray-50 rounded-2xl p-3 space-y-1.5 text-xs">
+            <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span><span id="dtPickup" class="font-bold"></span></div>
+            <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span><span id="dtDrop" class="font-bold"></span></div>
+          </div>
+          <div class="flex items-center justify-between text-xs bg-gray-50 rounded-xl px-3 py-2">
+            <span id="dtCustName" class="font-bold text-gray-700">Customer</span>
+            <a id="dtCallCust" href="#" class="text-emerald-700 font-extrabold flex items-center gap-1"><i data-lucide="phone" class="w-3.5 h-3.5"></i> Call</a>
+          </div>
+          <div id="dtOtpVerifyBox" class="hidden flex gap-2">
+            <input id="dtOtpInput" type="text" maxlength="4" placeholder="Enter 4-digit Rider OTP" class="flex-1 bg-gray-50 border border-gray-300 rounded-xl px-3 py-2 text-xs font-extrabold tracking-widest focus:outline-none" />
+            <button id="dtStartBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold">Start Trip</button>
+          </div>
+          <button id="dtActionBtn" type="button" class="w-full brand-bg py-3 rounded-2xl font-extrabold text-sm shadow-sm">Arrived at Pickup</button>
+        </div>
+
+        <!-- Incoming Requests -->
+        <div id="drvRequestsSection" class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-extrabold text-gray-900 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+              <span>Incoming Ride Requests</span>
+            </h2>
+            <span id="reqCountBadge" class="text-[11px] font-bold text-gray-500">0 available</span>
+          </div>
+          <div id="drvRequestsList" class="space-y-2.5"></div>
+        </div>
       </div>
+
+      <!-- TAB: EARNINGS & WITHDRAWAL -->
+      <div id="drvTabWallet" class="hidden space-y-4">
+        <div class="brand-bg rounded-3xl p-5 shadow-sm">
+          <p class="text-xs font-bold opacity-80">Available to Withdraw</p>
+          <p id="drvWalletBig" class="text-3xl font-extrabold mt-1">₹0</p>
+        </div>
+        <div class="bg-white rounded-3xl border border-gray-200 p-4 space-y-3">
+          <h3 class="text-xs font-extrabold text-gray-900">Request UPI Payout</h3>
+          <input id="wdUpiInput" type="text" placeholder="Your UPI ID (e.g. prosenjit@ybl)" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3 py-2.5 text-xs font-bold focus:outline-none" />
+          <input id="wdAmtInput" type="number" min="10" placeholder="Amount (₹)" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3 py-2.5 text-xs font-bold focus:outline-none" />
+          <button id="reqWithdrawBtn" type="button" class="w-full bg-gray-900 text-white py-3 rounded-xl text-xs font-extrabold">Send Withdrawal Request</button>
+        </div>
+        <div class="bg-white rounded-3xl border border-gray-200 p-4 space-y-2">
+          <h3 class="text-xs font-extrabold text-gray-900">Payout History</h3>
+          <div id="drvPayoutList" class="space-y-2 text-xs"></div>
+        </div>
+      </div>
+
+      <!-- TAB: TRIP HISTORY -->
+      <div id="drvTabHistory" class="hidden space-y-3">
+        <h2 class="font-extrabold text-sm text-gray-900">Completed Trips</h2>
+        <div id="drvHistoryList" class="space-y-2.5"></div>
+      </div>
+
+      <!-- TAB: SETTINGS -->
+      <div id="drvTabSettings" class="hidden space-y-3">
+        <div class="bg-white rounded-3xl border border-gray-200 p-4 space-y-3">
+          <h3 class="text-xs font-extrabold text-gray-900">Firebase Realtime Sync</h3>
+          <input id="drvFbUrlInput" type="url" placeholder="https://your-project-default-rtdb.firebaseio.com" class="w-full bg-gray-50 border border-gray-300 rounded-xl px-3 py-2 text-xs font-semibold" />
+          <button id="drvSaveFbBtn" type="button" class="w-full bg-gray-900 text-white py-2.5 rounded-xl text-xs font-extrabold">Save &amp; Connect</button>
+        </div>
+      </div>
+
     </main>
+
+    <!-- Bottom Navigation -->
+    <nav id="drvBottomNav" class="hidden fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white border-t border-gray-200 px-2 py-2 flex justify-around z-30">
+      <button type="button" data-tab="drvTabDuty" class="drv-nav-btn flex flex-col items-center gap-0.5 text-gray-900 font-extrabold text-[10px]">
+        <i data-lucide="compass" class="w-5 h-5"></i><span>Duty</span>
+      </button>
+      <button type="button" data-tab="drvTabWallet" class="drv-nav-btn flex flex-col items-center gap-0.5 text-gray-400 font-bold text-[10px]">
+        <i data-lucide="wallet" class="w-5 h-5"></i><span>Earnings</span>
+      </button>
+      <button type="button" data-tab="drvTabHistory" class="drv-nav-btn flex flex-col items-center gap-0.5 text-gray-400 font-bold text-[10px]">
+        <i data-lucide="list" class="w-5 h-5"></i><span>Trips</span>
+      </button>
+      <button type="button" data-tab="drvTabSettings" class="drv-nav-btn flex flex-col items-center gap-0.5 text-gray-400 font-bold text-[10px]">
+        <i data-lucide="settings" class="w-5 h-5"></i><span>Sync</span>
+      </button>
+    </nav>
   </div>
+
   <script>
-    const firebaseConfig = { apiKey: "AIzaSyDk47QbPrSnnYGjcZkEiIOT7OP8KaI5PUI", authDomain: "smarttoto-8f515.firebaseapp.com", databaseURL: "https://smarttoto-8f515-default-rtdb.firebaseio.com", projectId: "smarttoto-8f515", storageBucket: "smarttoto-8f515.firebasestorage.app", messagingSenderId: "503209245785", appId: "1:503209245785:web:b1363147b6385e606a4548", measurementId: "G-G8FWNW4GBG" };
-    let db = null; try { firebase.initializeApp(firebaseConfig); db = firebase.database(); } catch (e) {}
-    const LOCATIONS = { gazole: { lat: 25.2205, lng: 88.1893 }, gazole_stn: { lat: 25.2250, lng: 88.1989 }, pandua: { lat: 25.1523, lng: 88.1647 }, old_malda: { lat: 25.0400, lng: 88.1400 }, malda_town: { lat: 25.0162, lng: 88.1302 } };
-    const state = { online: true, earnings: 840, trips: 7, commissionPct: 15, activeRide: null };
-    function showToast(m) { const t = document.getElementById('toast'); document.getElementById('toast-msg').textContent = m; t.classList.remove('hidden'); clearTimeout(window._tt); window._tt = setTimeout(() => t.classList.add('hidden'), 3000); }
-    let map, pm, dm, rl;
-    function initMap() { map = L.map('driver-map', { zoomControl: false }).setView([25.2205, 88.1893], 12); L.tileLayer('https://services.arcgisonline.com/arcgis/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { attribution: 'Esri' }).addTo(map); updateMap(); }
-    function updateMap() {
-      if (!map) return; if (pm) map.removeLayer(pm); if (dm) map.removeLayer(dm); if (rl) map.removeLayer(rl);
-      const r = state.activeRide; if (!r || !LOCATIONS[r.pickupKey]) return;
-      const p = LOCATIONS[r.pickupKey], d = LOCATIONS[r.dropKey];
-      pm = L.circleMarker([p.lat, p.lng], { radius: 7, color: '#16a34a', fillColor: '#22c55e', fillOpacity: 1 }).addTo(map);
-      dm = L.circleMarker([d.lat, d.lng], { radius: 7, color: '#dc2626', fillColor: '#ef4444', fillOpacity: 1 }).addTo(map);
-      rl = L.polyline([[p.lat, p.lng], [d.lat, d.lng]], { color: '#1A1A1A', weight: 4, dashArray: '6, 6' }).addTo(map);
-      map.fitBounds(rl.getBounds(), { padding: [20, 20] });
+    const DEFAULT_FIREBASE_DB_URL = "";
+    const TOTO_ICON = "data:image/jpeg;base64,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";
+    const DEFAULT_FARES = {
+      bike: { name: "Bike", icon: "🏍️", enabled: true, baseFare: 15, baseKm: 1.5, perKm: 7, minFare: 15 },
+      toto: { name: "Toto (E-Rickshaw)", icon: TOTO_ICON, enabled: true, baseFare: 15, baseKm: 1.0, perKm: 9, minFare: 15 },
+      auto: { name: "Auto", icon: "🚕", enabled: true, baseFare: 20, baseKm: 1.5, perKm: 12, minFare: 25 },
+      cab:  { name: "Cab Economy", icon: "🚗", enabled: true, baseFare: 40, baseKm: 2.0, perKm: 16, minFare: 50 }
+    };
+    const DEFAULT_CONFIG = {
+      brandName: "Smart Toto",
+      logoUrl: "",
+      primaryColor: "#FFCA20",
+      appVersion: "v1.0.0",
+      updateMessage: "",
+      forceUpdate: false,
+      promoCode: "RAPIDO20",
+      promoPct: 20,
+      merchantUpi: "smarttoto@ybl",
+      fares: JSON.parse(JSON.stringify(DEFAULT_FARES))
+    };
+
+    function getFbUrl() {
+      try { return (localStorage.getItem('rapido_fb_url') || DEFAULT_FIREBASE_DB_URL || '').trim().replace(/\/+$/, ''); }
+      catch (e) { return ''; }
     }
-    function render() {
-      document.getElementById('cap-earnings').textContent = `₹${state.earnings}`;
-      document.getElementById('cap-rides-count').textContent = state.trips;
-      document.getElementById('cap-comm-label').textContent = `${state.commissionPct}%`;
-      const b = document.getElementById('captain-duty-toggle'); b.textContent = state.online ? 'ON DUTY' : 'OFFLINE';
-      b.className = state.online ? 'px-3 py-1.5 rounded-full text-xs font-bold bg-green-500 text-white' : 'px-3 py-1.5 rounded-full text-xs font-bold bg-gray-600 text-gray-200';
-      const idle = document.getElementById('cap-idle-view'), req = document.getElementById('cap-request-view'), trip = document.getElementById('cap-trip-view');
-      idle.classList.add('hidden'); req.classList.add('hidden'); trip.classList.add('hidden');
-      const r = state.activeRide;
-      if (r && r.status === 'SEARCHING' && state.online) {
-        req.classList.remove('hidden');
-        document.getElementById('cap-req-type').textContent = (r.vehicleName || 'Toto').toUpperCase();
-        document.getElementById('cap-req-earn').textContent = `₹${Math.round(r.fare * (1 - state.commissionPct / 100))} Net`;
-        document.getElementById('cap-req-pickup').textContent = r.pickupName; document.getElementById('cap-req-drop').textContent = r.dropName;
-      } else if (r && (r.status === 'ACCEPTED' || r.status === 'IN_PROGRESS')) {
-        trip.classList.remove('hidden'); document.getElementById('cap-trip-route').textContent = `${r.pickupName} → ${r.dropName}`; document.getElementById('cap-trip-fare').textContent = `Collect ₹${r.fare}`;
-        if (r.status === 'ACCEPTED') { document.getElementById('cap-trip-status').textContent = 'Heading to Pickup'; document.getElementById('cap-otp-box').classList.remove('hidden'); document.getElementById('cap-complete-btn').classList.add('hidden'); }
-        else { document.getElementById('cap-trip-status').textContent = 'Ride in Progress'; document.getElementById('cap-otp-box').classList.add('hidden'); document.getElementById('cap-complete-btn').classList.remove('hidden'); }
-      } else idle.classList.remove('hidden');
-      updateMap(); lucide.createIcons();
+    function setFbUrl(url) {
+      const clean = (url || '').trim().replace(/\/+$/, '');
+      try { localStorage.setItem('rapido_fb_url', clean); } catch (e) {}
+      return clean;
     }
-    if (db) {
-      db.ref('activeRide').on('value', s => { state.activeRide = s.val(); render(); });
-      db.ref('settings').on('value', s => {
-        const d = s.val(); if (!d) return;
-        if (d.branding) {
-          document.documentElement.style.setProperty('--brand', d.branding.primaryColor || '#F9C935');
-          document.getElementById('drv-brand-title').textContent = `${d.branding.appTitle || 'SmartToto'} Driver`;
-          const img = document.getElementById('drv-logo-img'), av = document.getElementById('drv-avatar');
-          if (d.branding.logoUrl) { img.src = d.branding.logoUrl; img.classList.remove('hidden'); av.classList.add('hidden'); } else { img.classList.add('hidden'); av.classList.remove('hidden'); }
-        }
-        if (d.commissionPct) state.commissionPct = Number(d.commissionPct);
-        render();
+    async function fbRead(path) {
+      const base = getFbUrl();
+      if (!base) {
+        try {
+          const raw = localStorage.getItem('rapido_local_' + path);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) { return null; }
+      }
+      try {
+        const res = await fetch(`${base}/${path}.json`);
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (e) { return null; }
+    }
+    async function fbWrite(path, data) {
+      const base = getFbUrl();
+      if (!base) {
+        try { localStorage.setItem('rapido_local_' + path, JSON.stringify(data)); } catch (e) {}
+        return true;
+      }
+      const res = await fetch(`${base}/${path}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
       });
+      if (!res.ok) throw new Error('Firebase write failed');
+      return true;
     }
-    document.getElementById('captain-duty-toggle').addEventListener('click', () => { state.online = !state.online; render(); });
-    document.getElementById('cap-decline-btn').addEventListener('click', () => { if (db) db.ref('activeRide').set(null); showToast('Declined.'); });
-    document.getElementById('cap-accept-btn').addEventListener('click', () => { if (db) db.ref('activeRide/status').set('ACCEPTED'); showToast('Accepted!'); });
-    document.getElementById('cap-verify-otp-btn').addEventListener('click', () => {
-      if (!state.activeRide || document.getElementById('cap-otp-input').value.trim() !== String(state.activeRide.otp)) { document.getElementById('cap-otp-error').classList.remove('hidden'); return; }
-      document.getElementById('cap-otp-error').classList.add('hidden'); if (db) db.ref('activeRide/status').set('IN_PROGRESS'); showToast('Trip started!');
+    async function fbPatch(path, data) {
+      const base = getFbUrl();
+      if (!base) {
+        const parts = path.split('/');
+        if (parts.length === 2) {
+          const root = (await fbRead(parts[0])) || {};
+          root[parts[1]] = { ...(root[parts[1]] || {}), ...data };
+          await fbWrite(parts[0], root);
+        } else {
+          const cur = (await fbRead(path)) || {};
+          await fbWrite(path, { ...cur, ...data });
+        }
+        return true;
+      }
+      const res = await fetch(`${base}/${path}.json`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      if (!res.ok) throw new Error('Firebase patch failed');
+      return true;
+    }
+    function renderVehicleIcon(icon, sizeClass = "w-7 h-7") {
+      if (icon && icon.startsWith("data:")) {
+        return `<img src="${icon}" alt="Toto" class="${sizeClass} object-contain rounded-md inline-block" />`;
+      }
+      return `<span class="text-xl leading-none">${icon || "🛺"}</span>`;
+    }
+    const MALDA_BOUNDS = [[24.65, 87.74], [25.56, 88.50]];
+    const MALDA_STOPS = {
+      "Malda Town (English Bazar)": [25.0119, 88.1433],
+      "Mangalbari": [25.0170, 88.1502],
+      "Old Malda": [25.0400, 88.1400],
+      "Gazole": [25.2205, 88.1893],
+      "Kaliachak": [24.8602, 88.0192],
+      "Chanchal": [25.3900, 87.9900]
+    };
+    function haversineKm(a, b) {
+      const R = 6371, toRad = x => x * Math.PI / 180;
+      const dLat = toRad(b[0] - a[0]), dLon = toRad(b[1] - a[1]);
+      const s1 = Math.sin(dLat / 2), s2 = Math.sin(dLon / 2);
+      const c = s1 * s1 + Math.cos(toRad(a[0])) * Math.cos(toRad(b[0])) * s2 * s2;
+      return Math.max(1, Math.round(R * 2 * Math.atan2(Math.sqrt(c), Math.sqrt(1 - c)) * 1.25 * 2) / 2);
+    }
+    function calcFare(fareObj, distKm) {
+      if (!fareObj) return 0;
+      const extraKm = Math.max(0, distKm - (Number(fareObj.baseKm) || 0));
+      const raw = (Number(fareObj.baseFare) || 0) + extraKm * (Number(fareObj.perKm) || 0);
+      return Math.max(Number(fareObj.minFare) || 0, Math.round(raw));
+    }
+    let config = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+    let captain = null;
+    let isOnline = true;
+    let activeTrip = null;
+    let walletBalance = 0;
+    let drvMap = null, drvPickM = null, drvDropM = null, drvLine = null;
+    function updateDrvMap(trip) {
+      if (!window.L) return;
+      const pCoord = (trip.pickup?.lat && trip.pickup?.lng) ? [trip.pickup.lat, trip.pickup.lng] : MALDA_STOPS["Malda Town (English Bazar)"];
+      const dCoord = (trip.drop?.lat && trip.drop?.lng) ? [trip.drop.lat, trip.drop.lng] : MALDA_STOPS["Old Malda"];
+      if (!drvMap) {
+        drvMap = L.map('drvMap', { center: pCoord, zoom: 12, maxBounds: MALDA_BOUNDS });
+        L.tileLayer('https://services.arcgisonline.com/arcgis/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { attribution: 'Esri' }).addTo(drvMap);
+        drvPickM = L.circleMarker(pCoord, { radius: 7, color: '#059669', fillColor: '#10B981', fillOpacity: 1, weight: 3 }).addTo(drvMap);
+        drvDropM = L.circleMarker(dCoord, { radius: 7, color: '#E11D48', fillColor: '#F43F5E', fillOpacity: 1, weight: 3 }).addTo(drvMap);
+        drvLine = L.polyline([pCoord, dCoord], { color: '#111827', weight: 3, dashArray: '6, 6' }).addTo(drvMap);
+      } else {
+        drvPickM.setLatLng(pCoord);
+        drvDropM.setLatLng(dCoord);
+        drvLine.setLatLngs([pCoord, dCoord]);
+      }
+      setTimeout(() => { drvMap.invalidateSize(); drvMap.fitBounds([pCoord, dCoord], { padding: [20, 20], maxZoom: 13 }); }, 150);
+    }
+
+    function showToast(msg) {
+      const b = document.getElementById('toastBox');
+      document.getElementById('toastMsg').textContent = msg;
+      b.classList.remove('hidden');
+      clearTimeout(window._dt);
+      window._dt = setTimeout(() => b.classList.add('hidden'), 2500);
+    }
+
+    function applyConfigUI() {
+      document.documentElement.style.setProperty('--brand-primary', config.primaryColor || '#FFCA20');
+      document.getElementById('drvBrandName').textContent = (config.brandName || 'Smart Toto') + ' Captain';
+      const img = document.getElementById('drvLogoImg');
+      const txt = document.getElementById('drvLogoText');
+      if (config.logoUrl) {
+        img.src = config.logoUrl; img.classList.remove('hidden'); txt.classList.add('hidden');
+      } else {
+        img.classList.add('hidden'); txt.classList.remove('hidden');
+        txt.textContent = (config.brandName || 'C').charAt(0).toUpperCase();
+      }
+      const banner = document.getElementById('drvNoticeBanner');
+      if (config.updateMessage) {
+        banner.classList.remove('hidden');
+        document.getElementById('drvNoticeText').textContent = config.updateMessage;
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    async function syncCaptainData() {
+      const cfg = await fbRead('config');
+      if (cfg) {
+        config = { ...config, ...cfg };
+        applyConfigUI();
+      }
+      if (!captain) return;
+      const ridesObj = await fbRead('rides');
+      const all = ridesObj ? Object.values(ridesObj).filter(Boolean) : [];
+
+      const myCompleted = all.filter(r => r.captainPhone === captain.phone && r.status === 'completed');
+      const totalEarned = myCompleted.reduce((s, r) => s + (Number(r.fare) || 0), 0);
+
+      const wObj = await fbRead('withdrawals');
+      const myWithdrawals = wObj ? Object.values(wObj).filter(Boolean).filter(w => w.captainPhone === captain.phone).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)) : [];
+      const withdrawn = myWithdrawals.reduce((s, w) => s + (Number(w.amount) || 0), 0);
+
+      walletBalance = Math.max(0, totalEarned - withdrawn);
+      document.getElementById('drvWalletTop').textContent = `₹${walletBalance}`;
+      document.getElementById('drvWalletBig').textContent = `₹${walletBalance}`;
+      document.getElementById('drvTripsTop').textContent = String(myCompleted.length);
+
+      const pList = document.getElementById('drvPayoutList');
+      pList.innerHTML = myWithdrawals.length
+        ? myWithdrawals.map(w => `
+          <div class="flex items-center justify-between p-2.5 rounded-xl bg-gray-50 border border-gray-100">
+            <div><p class="font-bold text-gray-800">₹${w.amount} → ${w.upi}</p><p class="text-[10px] text-gray-400">#${w.id}</p></div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${w.status === 'paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${w.status}</span>
+          </div>`).join('')
+        : '<p class="text-gray-400 text-center py-3">No withdrawal requests yet.</p>';
+
+      const hList = document.getElementById('drvHistoryList');
+      hList.innerHTML = myCompleted.length
+        ? myCompleted.map(r => `
+          <div class="bg-white rounded-2xl border border-gray-200 p-3.5 flex justify-between items-center">
+            <div>
+              <p class="text-xs font-extrabold text-gray-900">${r.pickup?.name} → ${r.drop?.name}</p>
+              <p class="text-[11px] text-gray-500">${r.distKm} km • ${r.paymentMethod}</p>
+            </div>
+            <span class="font-extrabold text-sm text-emerald-700">+₹${r.fare}</span>
+          </div>`).join('')
+        : '<div class="bg-white rounded-2xl p-6 text-center text-xs text-gray-400 border border-gray-200">No completed trips yet.</div>';
+
+      activeTrip = all.find(r => r.captainPhone === captain.phone && ['accepted', 'arrived', 'ongoing'].includes(r.status));
+      if (activeTrip) {
+        document.getElementById('drvActiveTripCard').classList.remove('hidden');
+        document.getElementById('drvRequestsSection').classList.add('hidden');
+        document.getElementById('dtStatusPill').textContent = activeTrip.status;
+        document.getElementById('dtFarePill').textContent = `₹${activeTrip.fare} • ${activeTrip.paymentMethod}`;
+        document.getElementById('dtPickup').textContent = activeTrip.pickup?.name || '';
+        document.getElementById('dtDrop').textContent = activeTrip.drop?.name || '';
+        updateDrvMap(activeTrip);
+        document.getElementById('dtCustName').textContent = `${activeTrip.customerName || 'Rider'} (${activeTrip.customerPhone})`;
+        document.getElementById('dtCallCust').href = `tel:${activeTrip.customerPhone || ''}`;
+
+        const otpBox = document.getElementById('dtOtpVerifyBox');
+        const actBtn = document.getElementById('dtActionBtn');
+        if (activeTrip.status === 'accepted') {
+          otpBox.classList.add('hidden');
+          actBtn.classList.remove('hidden');
+          actBtn.textContent = 'Arrived at Pickup';
+        } else if (activeTrip.status === 'arrived') {
+          otpBox.classList.remove('hidden');
+          actBtn.classList.add('hidden');
+        } else if (activeTrip.status === 'ongoing') {
+          otpBox.classList.add('hidden');
+          actBtn.classList.remove('hidden');
+          actBtn.textContent = `Complete Trip & Collect ₹${activeTrip.fare}`;
+        }
+      } else {
+        document.getElementById('drvActiveTripCard').classList.add('hidden');
+        document.getElementById('drvRequestsSection').classList.remove('hidden');
+
+        const reqs = isOnline ? all.filter(r => r.status === 'searching') : [];
+        document.getElementById('reqCountBadge').textContent = isOnline ? `${reqs.length} available` : 'Offline';
+        const rList = document.getElementById('drvRequestsList');
+        if (!isOnline) {
+          rList.innerHTML = '<div class="bg-white rounded-2xl p-6 text-center text-xs text-gray-400 border border-gray-200">You are Offline. Go Online to receive rides.</div>';
+        } else if (!reqs.length) {
+          rList.innerHTML = '<div class="bg-white rounded-2xl p-6 text-center text-xs text-gray-400 border border-gray-200">Waiting for nearby ride requests...</div>';
+        } else {
+          rList.innerHTML = '';
+          reqs.forEach(r => {
+            const card = document.createElement('div');
+            card.className = 'bg-white rounded-3xl border border-gray-200 p-4 shadow-sm space-y-3';
+            card.innerHTML = `
+              <div class="flex items-center justify-between">
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">${r.vehicleName}</span>
+                <span class="font-extrabold text-base text-gray-900">₹${r.fare} <span class="text-[10px] font-semibold text-gray-500">(${r.distKm} km)</span></span>
+              </div>
+              <div class="text-xs space-y-1 font-bold text-gray-800">
+                <p>🟢 ${r.pickup?.name}</p>
+                <p>🔴 ${r.drop?.name}</p>
+              </div>
+              <button type="button" class="accept-ride-btn w-full brand-bg py-2.5 rounded-xl font-extrabold text-xs shadow-sm">Accept Ride</button>
+            `;
+            card.querySelector('.accept-ride-btn').addEventListener('click', async () => {
+              await fbPatch(`rides/${r.id}`, {
+                status: 'accepted',
+                captainName: captain.name,
+                captainPhone: captain.phone,
+                captainVehicleNo: captain.plate
+              });
+              showToast('Ride Accepted!');
+              syncCaptainData();
+            });
+            rList.appendChild(card);
+          });
+        }
+      }
+    }
+
+    function enterDriverApp(c) {
+      captain = c;
+      try { localStorage.setItem('smarttoto_captain', JSON.stringify(c)); } catch (e) {}
+      document.getElementById('drvLoginView').classList.add('hidden');
+      document.getElementById('drvAppViews').classList.remove('hidden');
+      document.getElementById('drvBottomNav').classList.remove('hidden');
+      document.getElementById('dutyToggleBtn').classList.remove('hidden');
+      document.getElementById('drvLogoutBtn').classList.remove('hidden');
+      document.getElementById('drvSub').textContent = `${c.name} • ${c.plate}`;
+      syncCaptainData();
+    }
+
+    document.getElementById('drvLoginBtn').addEventListener('click', () => {
+      const name = document.getElementById('drvNameInput').value.trim() || 'Captain';
+      const phone = document.getElementById('drvPhoneInput').value.trim();
+      const vehicle = document.getElementById('drvVehicleSelect').value;
+      const plate = document.getElementById('drvPlateInput').value.trim().toUpperCase() || 'WB 65 H 2343';
+      if (phone.length < 10) return showToast('Enter a valid 10-digit number');
+      enterDriverApp({ name, phone, vehicle, plate });
     });
-    document.getElementById('cap-complete-btn').addEventListener('click', () => {
-      if (!state.activeRide) return; const r = state.activeRide, net = Math.round(r.fare * (1 - state.commissionPct / 100));
-      state.earnings += net; state.trips += 1;
-      if (db) { db.ref('ridesHistory').push({ id: r.id, route: `${r.pickupName} → ${r.dropName}`, type: r.vehicleName, fare: r.fare, status: 'Completed', timestamp: Date.now() }); db.ref('activeRide').set(null); }
-      showToast(`₹${net} earned!`);
+
+    document.getElementById('drvDemoBtn').addEventListener('click', () => {
+      enterDriverApp({ name: 'Prosenjit Saha', phone: '9800112233', vehicle: 'toto', plate: 'WB 65 H 2343' });
+      showToast('Demo Captain Online!');
     });
-    window.addEventListener('load', () => { initMap(); render(); });
+
+    document.getElementById('drvLogoutBtn').addEventListener('click', () => {
+      try { localStorage.removeItem('smarttoto_captain'); } catch (e) {}
+      captain = null;
+      document.getElementById('drvLoginView').classList.remove('hidden');
+      document.getElementById('drvAppViews').classList.add('hidden');
+      document.getElementById('drvBottomNav').classList.add('hidden');
+      document.getElementById('dutyToggleBtn').classList.add('hidden');
+      document.getElementById('drvLogoutBtn').classList.add('hidden');
+    });
+
+    document.getElementById('dutyToggleBtn').addEventListener('click', () => {
+      isOnline = !isOnline;
+      const b = document.getElementById('dutyToggleBtn');
+      b.textContent = isOnline ? '● ONLINE' : '○ OFFLINE';
+      b.className = isOnline
+        ? 'px-3 py-1.5 rounded-full text-[11px] font-extrabold bg-emerald-500 text-white shadow-sm'
+        : 'px-3 py-1.5 rounded-full text-[11px] font-extrabold bg-gray-600 text-gray-200';
+      syncCaptainData();
+    });
+
+    document.getElementById('dtActionBtn').addEventListener('click', async () => {
+      if (!activeTrip) return;
+      if (activeTrip.status === 'accepted') {
+        await fbPatch(`rides/${activeTrip.id}`, { status: 'arrived' });
+        showToast('Marked Arrived! Ask Rider for OTP.');
+      } else if (activeTrip.status === 'ongoing') {
+        await fbPatch(`rides/${activeTrip.id}`, { status: 'completed' });
+        showToast(`Trip Completed! +₹${activeTrip.fare}`);
+      }
+      syncCaptainData();
+    });
+
+    document.getElementById('dtStartBtn').addEventListener('click', async () => {
+      if (!activeTrip) return;
+      const entered = document.getElementById('dtOtpInput').value.trim();
+      if (entered !== String(activeTrip.otp)) return showToast('Wrong OTP! Check Rider screen.');
+      await fbPatch(`rides/${activeTrip.id}`, { status: 'ongoing' });
+      document.getElementById('dtOtpInput').value = '';
+      showToast('OTP Verified! Trip Started.');
+      syncCaptainData();
+    });
+
+    document.getElementById('reqWithdrawBtn').addEventListener('click', async () => {
+      const upi = document.getElementById('wdUpiInput').value.trim();
+      const amt = Number(document.getElementById('wdAmtInput').value) || 0;
+      if (!upi || amt < 10) return showToast('Enter valid UPI ID & amount (min ₹10)');
+      if (amt > walletBalance) return showToast('Insufficient wallet balance');
+      const id = 'WD' + Math.floor(100 + Math.random() * 900);
+      await fbPatch(`withdrawals/${id}`, {
+        id,
+        captainName: captain.name,
+        captainPhone: captain.phone,
+        upi,
+        amount: amt,
+        status: 'pending',
+        createdAt: Date.now()
+      });
+      document.getElementById('wdAmtInput').value = '';
+      showToast('Withdrawal request sent to Admin!');
+      syncCaptainData();
+    });
+
+    document.querySelectorAll('.drv-nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        ['drvTabDuty', 'drvTabWallet', 'drvTabHistory', 'drvTabSettings'].forEach(t => document.getElementById(t).classList.toggle('hidden', t !== target));
+        document.querySelectorAll('.drv-nav-btn').forEach(b => {
+          b.className = b === btn
+            ? 'drv-nav-btn flex flex-col items-center gap-0.5 text-gray-900 font-extrabold text-[10px]'
+            : 'drv-nav-btn flex flex-col items-center gap-0.5 text-gray-400 font-bold text-[10px]';
+        });
+      });
+    });
+
+    document.getElementById('drvSaveFbBtn').addEventListener('click', () => {
+      setFbUrl(document.getElementById('drvFbUrlInput').value);
+      syncCaptainData();
+      showToast('Sync URL updated!');
+    });
+
+    (async () => {
+      document.getElementById('drvFbUrlInput').value = getFbUrl();
+      applyConfigUI();
+      try {
+        const saved = localStorage.getItem('smarttoto_captain');
+        if (saved) enterDriverApp(JSON.parse(saved));
+      } catch (e) {}
+      await syncCaptainData();
+      setInterval(syncCaptainData, 3000);
+      if (window.lucide) lucide.createIcons();
+    })();
   </script>
 </body>
 </html>
